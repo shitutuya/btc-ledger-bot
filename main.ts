@@ -2,7 +2,7 @@
 //
 // Strategy (full write-up in STRATEGY.md): per asset, buy 33% of total holdings when
 // the fast EMA (4 steps, 1h) crosses above the slow EMA (48 steps, 12h) AND the 24-step
-// (6h) log return is above +0.6%; hold to the end unless a 5% trailing stop or a 4%
+// (6h) log return is above +0.6% AND the latest single step did not spike over +2%;
 // portfolio drawdown fires. If nothing has been bought by step 200, buy 20% of the
 // asset with the best 48-step momentum, so the entry always clears the one-trade bar.
 // One file, no import, erasable TypeScript (node 22 runs it as it is). Deterministic:
@@ -28,6 +28,7 @@ const FAST = 4; // fast EMA length, steps (1h)
 const SLOW = 48; // slow EMA length, steps (12h)
 const MOM_N = 24; // momentum lookback, steps (6h)
 const MOM_THR = 0.006; // 24-step log return must exceed +0.6% to enter
+const SPIKE = 0.02; // skip the entry when the latest single step jumped over +2% (don't chase a spike)
 const WARMUP = 24; // steps before the first entry is allowed
 const TARGET_PCT = 33; // buy size, percent of total holdings
 const TRAIL = 0.05; // trailing stop: sell when 5% below the peak since entry
@@ -146,11 +147,13 @@ function decide(line: string): object {
   }
 
   // Entries: EMA cross-up confirmed by 6h momentum; 33% of total holdings.
+// A single-step jump over +2% is not chased: the entry waits for the next line.
   if (k >= WARMUP) {
     const crossUp = prevF !== null && prevS !== null && s.emaF > s.emaS && prevF <= prevS;
     const n = Math.min(MOM_N, s.logCloses.length - 1);
     const mom = n > 0 ? logp - s.logCloses[s.logCloses.length - 1 - n]! : 0;
-    if (crossUp && mom > MOM_THR) {
+    const stepRet = s.logCloses.length > 1 ? logp - s.logCloses[s.logCloses.length - 2]! : 0;
+    if (crossUp && mom > MOM_THR && stepRet <= SPIKE) {
       const waiting = [...states.values()].reduce((sum, x) => sum + (x.pending !== null && x.pending.side === 'buy' ? x.pending.amount : 0n), 0n);
       const avail = balance - waiting;
       if (avail > 0n) {
