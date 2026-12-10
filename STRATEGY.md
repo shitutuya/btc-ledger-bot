@@ -25,9 +25,10 @@ Per asset, per line:
 3. **Exit (only when holding).** Sell 100% of the position if either fires:
    - trailing stop: log close more than 5% below the peak since entry;
    - portfolio stop: total holdings E more than 4% below its peak.
-4. **Entry (only when flat).** After a 24-step (6h) warm-up, buy 33% of E when **both**
+4. **Entry (only when flat).** After a 24-step (6h) warm-up, buy 33% of E when **all three**
    hold: the fast EMA crosses above the slow EMA on this candle, **and** the 24-step
-   log return exceeds +0.6%. The buy is capped by the BTC actually available (balance
+   log return exceeds +0.6%, **and** the latest single step did not spike over +2%
+   (a one-candle jump is not chased; the entry waits for the next line). The buy is capped by the BTC actually available (balance
    minus buys still waiting to fill) and never below the 20% minimum trade size.
 5. **Fallback.** If no buy has been decided by step 200, buy 20% of the asset with the
    best 48-step momentum. This only guarantees the competition's one-trade bar in a
@@ -85,6 +86,7 @@ stress scores above 0.92. Nothing here is a knife-edge fit.
 | --- | --- | --- |
 | FAST / SLOW | 4 / 48 steps | EMA lengths (1h / 12h) |
 | MOM_N / MOM_THR | 24 steps / +0.6% | 6h log return must exceed +0.6% |
+| SPIKE | +2% | single-step jump over +2% is not chased |
 | WARMUP | 24 steps | no entries before step 24 |
 | TARGET_PCT | 33 | buy size, % of total holdings |
 | TRAIL | 5% | trailing stop below peak since entry |
